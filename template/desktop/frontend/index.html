@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Starting…</title>
+    <style>
+      body { font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; color: #444; }
+    </style>
+  </head>
+  <body>
+    <p>Starting the app…</p>
+    <script>
+      // Poll the local web service until it responds, then redirect.
+      // Change the port/URL to match your window URL in tauri.conf.json.
+      const target = "http://127.0.0.1:3000/login";
+      setInterval(async () => {
+        try {
+          const res = await fetch(target, { method: "GET" });
+          if (res.ok || res.redirected) window.location.href = target;
+        } catch (e) { /* service not up yet */ }
+      }, 2000);
+    </script>
+  </body>
+</html>

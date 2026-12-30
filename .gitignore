@@ -1,0 +1,17 @@
+# Rust / Tauri
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# Node (if you adapt the web service)
+node_modules/
+.next/
+
+# NSSM binaries + generated launchers (machine-specific)
+template/deployment/windows/tools/
+*.cmd
+
+# Local env / secrets — never commit
+.env
+.env.local
+*.log
