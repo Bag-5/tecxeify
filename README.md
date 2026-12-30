@@ -46,32 +46,26 @@ Tecxeify is a copy-paste starter pattern for shipping a local web service as an 
 
 ---
 
-## 📐 Architecture (mermaid diagram)
+## 📐 Architecture
 
 <details>
 <summary>Click to view architecture diagram</summary>
 
 ```mermaid
 flowchart TB
-    subgraph UI["Tauri UI (127.0.0.1:<webport>)"]
+    subgraph UI["Tauri UI"]
         T[Tauri window + tray]
     end
     subgraph SVCS["NSSM Services"]
-        API[API service (e.g. uvicorn:8001)]
-        Web[Web service (Next.js:3000)]
+        API[API service]
+        Web[Web service]
     end
-    subgraph DATA["User data"]
-        PD["%ProgramData%\\<App>\\logs\\"]
-    end
-    T -->|loads| API
-    T -->|loads| Web
-    API -.->|calls| Web
-    API -->|logs to| PD
-    Web -.->|env| API
+    T --> API
+    T --> Web
+    API -.-> Web
     style UI fill:#bbf,stroke:#333,stroke-width:2px
     style API fill:#fbb,stroke:#333,stroke-width:2px
     style Web fill:#bfb,stroke:#333,stroke-width:2px
-    style PD fill:#ccf,stroke:#333,stroke-width:1px,stroke-dasharray: 5 5
 ```
 </details>
 
@@ -148,4 +142,3 @@ MIT — see [LICENSE](./LICENSE).
  |  |\   ||  .   \  | |____  |     |_||   ____||  |__| || |_| || | |____ 
  |__| \__||__| |__||______|  |_____| |_|     |_______||_| |_||_||______|
 -->
-
