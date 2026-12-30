@@ -4,15 +4,22 @@
 
 Tecxeify is a copy-paste starter pattern for shipping a local web service as an installable Windows program.
 
-- **Tauri 2 shell** — a small native window + tray that loads your local web service
-- **NSSM Windows services** — your API/web processes run as proper Windows services (auto-start, restart on crash, log rotation)
-- **Inno Setup installer** — a normal Windows installer with shortcuts and an uninstaller that preserves user data
+<a href="https://github.com/Bag-5/tecxeify">
+<img src="https://img.shields.io/github/stars/Bag-5/tecxeify?style=social" alt="Star">
+<img src="https://img.shields.io/github/forks/Bag-5/tecxeify?style=social" alt="Fork">
+</a>
 
-It also ships an [`AGENTS.md`](./AGENTS.md) with the rules an AI coding agent should follow when applying this pattern, so you (or your agent) don't relearn the hard lessons the expensive way.
+<a href="https://github.com/Bag-5/tecxeify/actions">
+<img src="https://img.shields.io/github/actions/workflow/status/Bag-5/tecxeify/ci.yml?branch=main" alt="CI">
+</a>
+
+<a href="https://github.com/Bag-5/tecxeify/blob/main/LICENSE">
+<img src="https://img.shields.io/github/license/Bag-5/tecxeify?color=blue" alt="License">
+</a>
 
 ---
 
-## The recipe at a glance
+## 📦 The recipe at a glance
 
 ```text
 +---------------------------------------------------------------+
@@ -39,7 +46,38 @@ It also ships an [`AGENTS.md`](./AGENTS.md) with the rules an AI coding agent sh
 
 ---
 
-## When to use this
+## 📐 Architecture (mermaid diagram)
+
+<details>
+<summary>Click to view architecture diagram</summary>
+
+```mermaid
+flowchart TB
+    subgraph UI["Tauri UI (127.0.0.1:<webport>)"]
+        T[Tauri window + tray]
+    end
+    subgraph SVCS["NSSM Services"]
+        API[API service (e.g. uvicorn:8001)]
+        Web[Web service (Next.js:3000)]
+    end
+    subgraph DATA["User data"]
+        PD["%ProgramData%\\<App>\\logs\\"]
+    end
+    T -->|loads| API
+    T -->|loads| Web
+    API -.->|calls| Web
+    API -->|logs to| PD
+    Web -.->|env| API
+    style UI fill:#bbf,stroke:#333,stroke-width:2px
+    style API fill:#fbb,stroke:#333,stroke-width:2px
+    style Web fill:#bfb,stroke:#333,stroke-width:2px
+    style PD fill:#ccf,stroke:#333,stroke-width:1px,stroke-dasharray: 5 5
+```
+</details>
+
+---
+
+## ✅ When to use this
 
 <details>
 <summary>Use when…</summary>
@@ -59,7 +97,7 @@ Your app is purely hosted (Vercel/Netlify/etc.) with no local processes. Then yo
 
 ---
 
-## Quickstart
+## ⚡ Quickstart (expand to see 7 steps)
 
 <details>
 <summary>Click to expand the 7 steps</summary>
@@ -77,7 +115,7 @@ Your app is purely hosted (Vercel/Netlify/etc.) with no local processes. Then yo
 
 See [`docs/`](./docs/) for the full walkthrough and troubleshooting.
 
-## Repo layout
+## 📁 Repo layout
 
 ```text
 tecxeify/
@@ -97,6 +135,17 @@ tecxeify/
         └── installer/      # Inno Setup script
 ```
 
-## License
+## 🎫 License
 
 MIT — see [LICENSE](./LICENSE).
+
+<!--
+  __    __  ______   _______  __   __  _______  __    _  __   __  _______ 
+ |  \  |  \|   _  \ |   ____||  |_|  ||   ____||  |  | ||  |_|  ||   ____|
+ |   \ |   ||  |_)  ||  __|   |       ||  |__   |  |  | ||       |||  __|
+ |    \|   ||      / | |___   |       ||   __|  |  |  | ||       ||| |___ 
+ |  . `   ||     \  |   __|  | ||_|| ||  |____ |  |  | || ||_|| ||   __|
+ |  |\   ||  .   \  | |____  |     |_||   ____||  |__| || |_| || | |____ 
+ |__| \__||__| |__||______|  |_____| |_|     |_______||_| |_||_||______|
+-->
+
