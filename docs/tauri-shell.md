@@ -43,3 +43,16 @@ regenerates the placeholder.
 - Rust's cargo bin may not be on PATH in fresh shells — add `~/.cargo/bin` to PATH first.
 - First builds are slow on small machines (debug ~14 min, release ~16 min). Run builds in the background.
 - **WebView2:** Tauri renders through WebView2 (`msedgewebview2.exe`). This is not the Edge browser, but warn users who dislike Edge-like processes before they test the exe. The web dashboard in their own browser remains the light default.
+
+## Content Security Policy (CSP)
+
+The template ships a **restrictive, localhost-only CSP** instead of `csp: null`:
+
+- `default-src 'self'` plus your local web (`127.0.0.1:<webport>`) and API (`127.0.0.1:<apiport>`) origins, `data:`/`blob:` for assets.
+- `script-src`/`style-src` allow `'unsafe-inline'` (the bundled fallback page uses an inline script/style) and `'unsafe-eval'` in `script-src` (some frameworks need it in dev mode).
+- `connect-src` additionally allows `ws://127.0.0.1:<ports>` for HMR/websockets.
+- `frame-ancestors 'none'` and `base-uri 'self'`.
+
+`new-app.ps1` stamps the ports in the policy along with everything else.
+
+If your web UI legitimately needs external origins (CDN fonts, remote APIs, analytics), loosen **only the specific directive** that needs it — adding e.g. `https://fonts.googleapis.com` to `style-src`/`font-src` — rather than reverting to `csp: null`. Setting `csp` back to `null` disables the policy entirely; do that only if you understand and accept that tradeoff.

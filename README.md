@@ -122,6 +122,15 @@ Prerequisites: Windows 10/11, Rust (MSVC toolchain), Node/Python for your own we
 
 See [`docs/`](./docs/) for the full walkthrough and troubleshooting.
 
+## Validation status
+
+What's actually been proven, honestly:
+
+- **Proven on real apps:** the pattern ships in production apps (Python API + Next.js web) — silent install verified, services healthy, uninstall preserves data.
+- **Generic template:** scaffolded fresh with `new-app.ps1`, PSScriptAnalyzer clean, `cargo check --locked` green in CI, placeholder icons included.
+- **Different-stack example:** [`examples/node-only-validation/`](./examples/node-only-validation/) — zero-dependency Node services on non-default ports; scaffold stamping, restrictive localhost-only CSP, and direct service runs verified. Full NSSM + installer E2E for that example is manual via [`scripts/test-installer.ps1`](./scripts/test-installer.ps1).
+- **Not yet:** a second full production adoption by someone else, and automated installer E2E in CI. Both are tracked as the path to "production-ready starter" — see the example README for details.
+
 ## 📁 Repo layout
 
 ```text
@@ -131,7 +140,10 @@ tecxeify/
 ├── new-app.ps1             # scaffolder: copy template/ + stamp names/ports/GUID
 ├── LICENSE
 ├── scripts/
-│   └── make-icons.py       # PNG/ICO generator from a square brand image (Pillow)
+│   ├── make-icons.py       # PNG/ICO generator from a square brand image (Pillow)
+│   └── test-installer.ps1  # installer E2E smoke test (install -> uninstall -> data preserved)
+├── examples/
+│   └── node-only-validation/   # zero-dep Node example on non-default ports
 ├── .github/workflows/
 │   └── ci.yml              # PSScriptAnalyzer + cargo check + scaffolder smoke test
 ├── docs/

@@ -45,3 +45,24 @@ those exact dimensions).
 2. Silent install: `<App>-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` — expect exit code 0.
 3. Verify installed files and Start-menu shortcut exist.
 4. Uninstall; verify `%ProgramData%\<App>` data is intact.
+
+## Automated E2E smoke test
+
+`scripts/test-installer.ps1` (repo root) automates steps 2–4 against a
+pre-built setup exe: silent install → assert exe/icon/uninstaller present →
+write a marker under `%ProgramData%\<App>` → silent uninstall → assert the
+exe is gone **and** the marker survived. It tests the installer only —
+service registration remains the separate elevated step verified by
+`deployment\windows\verify.ps1`.
+
+```powershell
+# Build the shell, then compile the installer, then:
+powershell -ExecutionPolicy Bypass -File .\scripts\test-installer.ps1 `
+    -SetupExe .\dist\<App>-Setup-<version>.exe -AppName <App>
+```
+
+Add `-KeepInstalled` to stop after the install stage. This needs elevation
+only if your installer runs privileged; with the template's
+`PrivilegesRequired=lowest` it runs as the current user. It is intentionally
+**not** part of CI (requires a full shell build + Inno Setup); run it
+locally or on a self-hosted Windows runner before a release.
