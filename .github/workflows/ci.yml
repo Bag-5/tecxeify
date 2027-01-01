@@ -97,7 +97,7 @@ jobs:
           npm run build
       - name: Unit tests (guards, validation)
         working-directory: mcp
-        run: node --test test/
+        run: node --test "test/**/*.test.mjs"
       - name: Smoke test (scaffold -> validate over MCP)
         working-directory: mcp
         run: node scripts/smoke.mjs
