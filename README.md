@@ -63,9 +63,9 @@ flowchart TB
     T --> API
     T --> Web
     API -.-> Web
-    style UI fill:#bbf,stroke:#333,stroke-width:2px
-    style API fill:#fbb,stroke:#333,stroke-width:2px,font-color:#000
-    style Web fill:#bfb,stroke:#333,stroke-width:2px,font-color:#000
+    style UI fill:#bbf,stroke:#333,stroke-width:2px,color:#000
+    style API fill:#fbb,stroke:#333,stroke-width:2px,color:#000
+    style Web fill:#bfb,stroke:#333,stroke-width:2px,color:#000
 ```
 
 </details>
