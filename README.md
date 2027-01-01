@@ -67,6 +67,7 @@ flowchart TB
     style API fill:#fbb,stroke:#333,stroke-width:2px,font-color:#000
     style Web fill:#bfb,stroke:#333,stroke-width:2px,font-color:#000
 ```
+
 </details>
 
 ---
@@ -91,20 +92,32 @@ Your app is purely hosted (Vercel/Netlify/etc.) with no local processes. Then yo
 
 ---
 
-## ⚡ Quickstart (expand to see 7 steps)
+## ⚡ Quickstart
+
+Prerequisites: Windows 10/11, Rust (MSVC toolchain), Node/Python for your own web service, [NSSM](https://nssm.cc/release/nssm-2.24.zip) (`win64\nssm.exe` → `deployment\windows\tools\`), [Inno Setup 6](https://jrsoftware.org/isdl.php), and Python + Pillow only if you regenerate icons.
 
 <details>
-<summary>Click to expand the 7 steps</summary>
+<summary>Click to expand the 6 steps</summary>
 
-1. Copy `template/` into your project (or adapt from `docs/`).
-2. In `template/desktop/`:
-   - Set your app name, bundle identifier, and window URL in `src-tauri/tauri.conf.json`.
-   - Replace the icons in `src-tauri/icons/` (see the template's icons README).
-3. In `template/deployment/windows/install-services.ps1`: set `$AppName`, service names, executable paths (e.g. your Python/Node entrypoints), ports, and any environment variables.
-4. In `template/deployment/installer/AppName.iss`: set `AppId` (generate a new GUID), version, and output path.
-5. Build the Tauri app (`cargo build --release` in `template/desktop/` — first build is slow, run it in the background).
-6. Install services (elevated PowerShell): `template/deployment/windows/install-services.ps1`.
-7. Compile the installer with Inno Setup 6 (`ISCC.exe`), then test a silent install.
+1. **Scaffold your app** — copies `template/` and stamps the app name, slug, identifier, ports, install dir and a fresh Inno `AppId` GUID everywhere:
+   ```powershell
+   .\new-app.ps1 -Name InvoiceDesk -Dest C:\src\invoicedesk
+   # optional: -ApiPort 8011 -WebPort 3011 -Identifier com.acme.invoicedesk -InstallDir "C:\Program Files\InvoiceDesk"
+   ```
+2. **Replace the placeholder icons** with your brand art:
+   ```powershell
+   python scripts\make-icons.py --source brand-1024.png --out C:\src\invoicedesk\desktop\src-tauri\icons
+   ```
+3. **Configure the services** — in `deployment\windows\install-services.ps1` set `$ApiExe`, `$ApiArgs`, `$WebExe`, `$WebArgs` (and `$InstallDir` if your code lives elsewhere).
+4. **Build the shell** — in `desktop\src-tauri\` run `cargo build --release` (first build is slow; run it in the background).
+5. **Install services** (elevated PowerShell) and let the script verify health for you:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File deployment\windows\install-services.ps1
+   powershell -ExecutionPolicy Bypass -File deployment\windows\verify.ps1   # re-check anytime
+   ```
+6. **Compile the installer** with `ISCC.exe deployment\installer\InvoiceDesk.iss` (output lands in `dist\`), then test a silent install:
+   `dist\InvoiceDesk-Setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` — expect exit code 0.
+
 </details>
 
 See [`docs/`](./docs/) for the full walkthrough and troubleshooting.
@@ -115,7 +128,12 @@ See [`docs/`](./docs/) for the full walkthrough and troubleshooting.
 tecxeify/
 ├── README.md
 ├── AGENTS.md               # rules for AI agents applying this pattern
+├── new-app.ps1             # scaffolder: copy template/ + stamp names/ports/GUID
 ├── LICENSE
+├── scripts/
+│   └── make-icons.py       # PNG/ICO generator from a square brand image (Pillow)
+├── .github/workflows/
+│   └── ci.yml              # PSScriptAnalyzer + cargo check + scaffolder smoke test
 ├── docs/
 │   ├── architecture.md
 │   ├── tauri-shell.md
@@ -123,11 +141,30 @@ tecxeify/
 │   ├── installer.md
 │   └── troubleshooting.md
 └── template/
-    ├── desktop/            # Tauri 2 shell (src-tauri/ + fallback frontend)
+    ├── desktop/            # Tauri 2 shell
+    │   ├── frontend/       #   fallback "starting…" page (polls, then redirects)
+    │   └── src-tauri/      #   Cargo.toml, build.rs, tauri.conf.json, src/main.rs, icons/
     └── deployment/
-        ├── windows/        # NSSM install/uninstall scripts
-        └── installer/      # Inno Setup script
+        ├── windows/        #   install-services.ps1, uninstall-services.ps1, verify.ps1
+        └── installer/      #   Inno Setup script
 ```
+
+## 📍 Where things get installed
+
+| What | Where |
+|---|---|
+| Desktop shell (Inno installer, `PrivilegesRequired=lowest`) | `%LOCALAPPDATA%\Programs\<App>` (or `{autopf}\<App>` if installed elevated) |
+| Service code (`$InstallDir` in `install-services.ps1`) | `C:\Program Files\<App>` by default |
+| Logs, config, data | `%ProgramData%\<App>\logs\` — preserved by uninstall |
+| Installer output | `dist\<App>-Setup-<version>.exe` |
+
+## ⚠️ Known limitations
+
+- **Windows only.** No macOS/Linux packaging scripts.
+- **No auto-update and no code signing.** Users will see a SmartScreen prompt until you sign the exe/installer; updates mean shipping a new installer.
+- **Services are a separate elevated step.** The installer intentionally does not register services or ship secrets.
+- **WebView2 runtime required.** Preinstalled on Windows 11 and most Windows 10 machines; the Tauri bootstrap can install it otherwise.
+- **Not a sandbox.** The web UI and the local API trust each other on `127.0.0.1`; don't bind the services to `0.0.0.0`.
 
 ## 🎫 License
 

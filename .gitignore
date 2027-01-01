@@ -1,7 +1,6 @@
 # Rust / Tauri
 target/
-src-tauri/target/
-src-tauri/gen/
+**/src-tauri/gen/
 
 # Node (if you adapt the web service)
 node_modules/
@@ -11,7 +10,13 @@ node_modules/
 template/deployment/windows/tools/
 *.cmd
 
-# Local env / secrets — never commit
+# Installer output
+dist/
+
+# Local agent memory - never commit
+.workbuddy-ai/
+
+# Local env / secrets - never commit
 .env
 .env.local
 *.log

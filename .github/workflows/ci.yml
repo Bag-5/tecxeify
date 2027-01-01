@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  powershell:
+    name: Lint + scaffold smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -Repository PSGallery
+
+      - name: Lint PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @("new-app.ps1") + (Get-ChildItem template -Recurse -Filter *.ps1 | ForEach-Object FullName)
+          $issues = @(foreach ($f in $files) {
+            Invoke-ScriptAnalyzer -Path $f -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost
+          })
+          if ($issues) {
+            $issues | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize | Out-String | Write-Host
+            throw "PSScriptAnalyzer reported $($issues.Count) issue(s)"
+          }
+          Write-Host "PSScriptAnalyzer clean ($($files.Count) files)"
+
+      - name: Scaffold smoke test
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "scaffold-smoke"
+          ./new-app.ps1 -Name "Smoke Test" -Dest $dest -ApiPort 8011 -WebPort 3011 -Identifier com.example.smoke | Out-Host
+
+          $required = @(
+            "desktop\src-tauri\Cargo.toml",
+            "desktop\src-tauri\build.rs",
+            "desktop\src-tauri\src\main.rs",
+            "desktop\src-tauri\tauri.conf.json",
+            "desktop\src-tauri\icons\icon.ico",
+            "desktop\src-tauri\icons\32x32.png",
+            "desktop\src-tauri\icons\128x128.png",
+            "desktop\src-tauri\icons\128x128@2x.png",
+            "desktop\frontend\index.html",
+            "deployment\installer\Smoke Test.iss",
+            "deployment\windows\install-services.ps1",
+            "deployment\windows\uninstall-services.ps1",
+            "deployment\windows\verify.ps1"
+          )
+          foreach ($rel in $required) {
+            $p = Join-Path $dest $rel
+            if (-not (Test-Path -LiteralPath $p)) { throw "Missing scaffolded file: $rel" }
+          }
+
+          $config = Get-Content -Raw (Join-Path $dest "desktop\src-tauri\tauri.conf.json") | ConvertFrom-Json
+          if ($config.productName -ne "Smoke Test") { throw "productName not stamped" }
+          if ($config.identifier -ne "com.example.smoke") { throw "identifier not stamped" }
+          if ($config.app.windows[0].PSObject.Properties.Name -contains "url") { throw "tauri.conf.json must not set a window url" }
+
+          $leftovers = Get-ChildItem $dest -Recurse -File -Include *.json, *.toml, *.rs, *.html, *.ps1, *.iss |
+            Select-String -Pattern '\bappname\b|\b8001\b|\b3000\b|11111111-2222' -CaseSensitive
+          if ($leftovers) {
+            $leftovers | ForEach-Object { Write-Host "$($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }
+            throw "Unresolved template placeholders remain"
+          }
+
+          $iss = Get-Content -Raw (Join-Path $dest "deployment\installer\Smoke Test.iss")
+          if ($iss -notmatch '#define MyAppId "\{\{[0-9A-F-]{36}\}"') { throw "AppId GUID was not regenerated" }
+          if ($iss -notmatch '(?m)^AppName=\{') { throw "Inno AppName directive was mangled" }
+
+          Write-Host "Scaffold smoke test passed"
+
+  rust:
+    name: cargo check template shell
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: template/desktop/src-tauri -> target
+
+      - name: cargo check
+        working-directory: template/desktop/src-tauri
+        run: cargo check --locked --release

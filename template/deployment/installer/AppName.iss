@@ -1,14 +1,16 @@
 ; AppName — Inno Setup installer script (template)
-; Generate a NEW AppId GUID for your app (Tools > Configure Inno Setup... or uuidgen).
+; Generate a NEW AppId GUID for your app: in PowerShell run [guid]::NewGuid()
+; (new-app.ps1 does this for you). Never reuse the placeholder below.
 ; Ships ONLY the desktop exe + icon. Secrets are never bundled.
 ; Service installation is a separate elevated step (deployment\windows\install-services.ps1).
 
+#define MyAppId "{{11111111-2222-3333-4444-555555555555}"
 #define MyAppName "AppName"
 #define MyAppVersion "0.1.0"
 #define MyAppExeName "AppName.exe"
 
 [Setup]
-AppId={{11111111-2222-3333-4444-555555555555}
+AppId={#MyAppId}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=Your Name
@@ -18,7 +20,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\..\..\dist
+SetupIconFile=..\..\desktop\src-tauri\icons\icon.ico
+UninstallDisplayIcon={app}\icon.ico
+OutputDir=..\..\dist
 OutputBaseFilename={#MyAppName}-Setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes

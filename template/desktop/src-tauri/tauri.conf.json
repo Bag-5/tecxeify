@@ -17,8 +17,7 @@
         "height": 900,
         "minWidth": 1024,
         "minHeight": 640,
-        "centered": true,
-        "url": "http://127.0.0.1:3000"
+        "center": true
       }
     ],
     "security": {

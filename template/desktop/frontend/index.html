@@ -4,21 +4,65 @@
     <meta charset="utf-8" />
     <title>Starting…</title>
     <style>
-      body { font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; color: #444; }
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, sans-serif;
+        display: grid;
+        place-items: center;
+        height: 100vh;
+        margin: 0;
+        color: #444;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) { body { color: #ccc; } }
+      .hint { font-size: 0.9rem; opacity: 0.75; max-width: 34rem; line-height: 1.5; }
+      .spinner {
+        width: 28px; height: 28px; margin: 0 auto 1rem;
+        border: 3px solid currentColor; border-right-color: transparent;
+        border-radius: 50%; animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
-    <p>Starting the app…</p>
+    <main>
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="status">Starting AppName…</p>
+      <p id="hint" class="hint" hidden>
+        The local web service is taking longer than expected. Check
+        <code>%ProgramData%\AppName\logs</code> or run
+        <code>verify.ps1</code>. Retrying automatically…
+      </p>
+    </main>
     <script>
-      // Poll the local web service until it responds, then redirect.
-      // Change the port/URL to match your window URL in tauri.conf.json.
+      // The shell loads this page from the bundled assets (frontendDist) while
+      // the local web service starts. Poll it and navigate as soon as it answers.
+      // Change the URL to match $WebPort in install-services.ps1.
       const target = "http://127.0.0.1:3000/login";
-      setInterval(async () => {
+      const intervalMs = 2000;
+      const slowAfter = 15; // ~30 seconds
+      let attempts = 0;
+
+      async function probe() {
+        attempts++;
         try {
-          const res = await fetch(target, { method: "GET" });
-          if (res.ok || res.redirected) window.location.href = target;
-        } catch (e) { /* service not up yet */ }
-      }, 2000);
+          // no-cors: a cross-origin probe from http://tauri.localhost resolves
+          // (opaque response) when the service is reachable and rejects when
+          // it is not — we cannot read res.ok cross-origin.
+          await fetch(target, { mode: "no-cors", cache: "no-store" });
+          window.location.replace(target);
+          return;
+        } catch (e) {
+          /* service not up yet */
+        }
+        if (attempts >= slowAfter) {
+          document.getElementById("status").textContent = "Still starting AppName…";
+          document.getElementById("hint").hidden = false;
+        }
+        setTimeout(probe, intervalMs);
+      }
+
+      probe();
     </script>
   </body>
 </html>
