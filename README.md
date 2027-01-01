@@ -131,6 +131,20 @@ What's actually been proven, honestly:
 - **Different-stack example:** [`examples/node-only-validation/`](./examples/node-only-validation/) — zero-dependency Node services on non-default ports; scaffold stamping, restrictive localhost-only CSP, and direct service runs verified. Full NSSM + installer E2E for that example is manual via [`scripts/test-installer.ps1`](./scripts/test-installer.ps1).
 - **Not yet:** a second full production adoption by someone else, and automated installer E2E in CI. Both are tracked as the path to "production-ready starter" — see the example README for details.
 
+## 🤖 Use it from an AI agent (MCP)
+
+[`mcp/`](./mcp/README.md) ships **tecxeify-mcp**, a small MCP server so AI
+clients can scaffold and validate apps with typed tools instead of
+improvising:
+
+```bash
+claude mcp add tecxeify -- npx -y tecxeify-mcp
+```
+
+Tools: `scaffold_app`, `validate_scaffold`, `check_ports`, `get_doc`
+(+ docs as `tecxeify://docs/...` resources). See [`mcp/README.md`](./mcp/README.md)
+for OpenCode / generic client config.
+
 ## 📁 Repo layout
 
 ```text
@@ -138,6 +152,7 @@ tecxeify/
 ├── README.md
 ├── AGENTS.md               # rules for AI agents applying this pattern
 ├── new-app.ps1             # scaffolder: copy template/ + stamp names/ports/GUID
+├── mcp/                    # tecxeify-mcp: MCP server (scaffold/validate/docs tools)
 ├── LICENSE
 ├── scripts/
 │   ├── make-icons.py       # PNG/ICO generator from a square brand image (Pillow)

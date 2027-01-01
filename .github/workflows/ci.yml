@@ -80,6 +80,25 @@ jobs:
 
           Write-Host "Scaffold smoke test passed"
 
+  mcp:
+    name: tecxeify-mcp build + smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Install + build
+        working-directory: mcp
+        run: |
+          npm ci
+          npm run build
+      - name: Smoke test (scaffold -> validate over MCP)
+        working-directory: mcp
+        run: node scripts/smoke.mjs
+
   rust:
     name: cargo check template shell
     runs-on: windows-latest

@@ -1,0 +1,45 @@
+{
+  "name": "tecxeify-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Tecxeify: scaffold and validate Windows desktop apps (Tauri + NSSM services + Inno Setup) from AI clients.",
+  "type": "module",
+  "bin": {
+    "tecxeify-mcp": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "vendor/template",
+    "vendor/docs",
+    "vendor/scripts/make-icons.py",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "prepack": "node scripts/prepare-vendor.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "tauri",
+    "windows",
+    "desktop",
+    "installer",
+    "nssm",
+    "inno-setup",
+    "tecxeify"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
