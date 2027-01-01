@@ -95,9 +95,52 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Unit tests (guards, validation)
+        working-directory: mcp
+        run: node --test test/
       - name: Smoke test (scaffold -> validate over MCP)
         working-directory: mcp
         run: node scripts/smoke.mjs
+
+  mcp-packaged:
+    name: tecxeify-mcp packaged install test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Build + pack tarball (runs prepack vendoring)
+        working-directory: mcp
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          $tgz = npm pack --json --pack-destination $env:RUNNER_TEMP | ConvertFrom-Json
+          $script:Tarball = Join-Path $env:RUNNER_TEMP $tgz[0].filename
+          "TARBALL=$Tarball" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Packed: $Tarball"
+      - name: Install tarball into clean dir and run smoke from installed copy
+        shell: pwsh
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP "pkgtest"
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          Push-Location $testDir
+          npm init -y | Out-Null
+          npm install $env:TARBALL
+          if ($LASTEXITCODE -ne 0) { throw "tarball install failed" }
+          $installed = Join-Path $testDir "node_modules\tecxeify-mcp"
+          if (-not (Test-Path (Join-Path $installed "vendor\template"))) { throw "vendored template missing from package" }
+          if (-not (Test-Path (Join-Path $installed "dist\index.js"))) { throw "dist/index.js missing from package" }
+          # Run the shipped smoke script from the INSTALLED copy, with no
+          # TECXEIFY_ROOT and no repo checkout on the path - this is the
+          # exact `npx -y tecxeify-mcp` user experience.
+          $env:TECXEIFY_ROOT = $null
+          node (Join-Path $installed "scripts\smoke.mjs")
+          if ($LASTEXITCODE -ne 0) { throw "packaged smoke test failed" }
+          Pop-Location
 
   rust:
     name: cargo check template shell

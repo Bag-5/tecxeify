@@ -1,0 +1,69 @@
+name: Publish tecxeify-mcp
+
+# Tag a release:  mcp-vX.Y.Z   (version in mcp/package.json must match)
+# Requires the NPM_TOKEN secret (npm automation token) in repo settings.
+
+on:
+  push:
+    tags: ["mcp-v*"]
+
+permissions:
+  contents: read
+  id-token: write   # for npm provenance
+
+jobs:
+  publish:
+    name: test, pack-test, publish
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+
+      - name: Verify tag matches package.json version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME -replace '^mcp-v', ''
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($tag -ne $pkg) { throw "Tag v$tag does not match package.json version $pkg - bump one of them." }
+          Write-Host "Version $pkg OK"
+
+      - name: Install, build, unit tests, smoke test
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw "unit tests failed" }
+          node scripts/smoke.mjs
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
+
+      - name: Pack + packaged-install test
+        shell: pwsh
+        run: |
+          $info = npm pack --json --pack-destination $env:RUNNER_TEMP | ConvertFrom-Json
+          $tarball = Join-Path $env:RUNNER_TEMP $info[0].filename
+          $testDir = Join-Path $env:RUNNER_TEMP "pkgtest"
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          Push-Location $testDir
+          npm init -y | Out-Null
+          npm install $tarball
+          if ($LASTEXITCODE -ne 0) { throw "tarball install failed" }
+          $installed = Join-Path $testDir "node_modules\tecxeify-mcp"
+          if (-not (Test-Path (Join-Path $installed "vendor\template"))) { throw "vendored template missing" }
+          node (Join-Path $installed "scripts\smoke.mjs")
+          if ($LASTEXITCODE -ne 0) { throw "packaged smoke failed" }
+          Pop-Location
+
+      - name: Publish to npm (with provenance)
+        shell: pwsh
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public

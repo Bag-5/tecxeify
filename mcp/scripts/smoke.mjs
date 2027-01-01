@@ -43,6 +43,14 @@ try {
   console.log(`\nDOC installer: ${dtext.length} chars, starts: ${dtext.slice(0, 60).replace(/\n/g, " ")}...`);
   if (dtext.length < 500) throw new Error("get_doc returned suspiciously short content");
 
+  // Failures must come back as MCP errors (isError), not plain text.
+  const bad = await client.callTool({
+    name: "scaffold_app",
+    arguments: { name: "bad/name", dest },
+  });
+  console.log(`\nERROR PATH isError=${bad.isError}: ${text(bad).slice(0, 80)}`);
+  if (bad.isError !== true) throw new Error("invalid scaffold_app call did not return isError=true");
+
   const resources = await client.listResources();
   console.log("\nRESOURCES:", resources.resources.map((r) => r.uri).join(", "));
 

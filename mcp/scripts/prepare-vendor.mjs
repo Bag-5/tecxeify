@@ -27,4 +27,5 @@ cpSync(join(repoRoot, "docs"), join(vendor, "docs"), { recursive: true });
 cpSync(join(repoRoot, "scripts", "make-icons.py"), join(vendor, "scripts", "make-icons.py"), {
   recursive: true,
 });
-console.log("vendored template/ + docs/ + scripts/make-icons.py into mcp/vendor/");
+// stderr, not stdout: `npm pack --json` consumers parse stdout as JSON.
+console.error("vendored template/ + docs/ + scripts/make-icons.py into mcp/vendor/");

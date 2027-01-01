@@ -24,11 +24,12 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // ---------------------------------------------------------------------------
 // Path resolution: env override -> repo layout (../../template) -> vendor
@@ -52,10 +53,31 @@ const DOCS = join(ROOT, "docs");
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-// Never scaffold into the tecxeify repo itself.
-function assertOutsideRepo(destAbs: string): void {
-  const rootAbs = resolve(ROOT);
-  const normalizedDest = resolve(destAbs);
+// Canonicalize a path symlink-aware: realpath the nearest existing ancestor
+// (resolves symlinks/junctions on every platform) and append the remainder.
+export function canonicalize(p: string): string {
+  let current = resolve(p);
+  const tail: string[] = [];
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) break;
+    tail.unshift(current.slice(parent.length + 1));
+    current = parent;
+  }
+  let base: string;
+  try {
+    base = realpathSync.native(current);
+  } catch {
+    base = current;
+  }
+  return tail.length ? join(base, ...tail) : base;
+}
+
+// Never scaffold into the tecxeify repo itself. Comparison is done on
+// canonicalized paths so a symlink/junction into the repo cannot bypass it.
+export function assertOutsideRepo(destAbs: string): void {
+  const rootAbs = canonicalize(ROOT);
+  const normalizedDest = canonicalize(destAbs);
   if (
     normalizedDest === rootAbs ||
     normalizedDest.startsWith(rootAbs + sep)
@@ -77,6 +99,8 @@ const SKIP_DIRS = new Set(["tools", "target", "gen", "dist", "node_modules", ".g
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    // Skip symlinks/junctions: never follow a link out of the walked tree.
+    if (entry.isSymbolicLink()) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walk(full));
     else out.push(full);
@@ -87,6 +111,7 @@ function walk(dir: string): string[] {
 function copyTree(from: string, to: string): void {
   mkdirSync(to, { recursive: true });
   for (const entry of readdirSync(from, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
     const src = join(from, entry.name);
     const dst = join(to, entry.name);
@@ -220,7 +245,9 @@ function validateScaffold(root: string) {
     for (const file of walk(base)) {
       if (!TEXT_EXTS.has(extOf(file))) continue;
       const text = readFileSync(file, "utf8");
-      if (/\bappname\b/.test(text) || text.includes("11111111-2222")) {
+      // Lowercase slug placeholder anywhere, or the display-name placeholder
+      // (but not the legit $AppName PS variable or Inno AppName= directive).
+      if (/\bappname\b/.test(text) || /(?<!\$)\bAppName\b(?!=)/.test(text) || text.includes("11111111-2222")) {
         leftovers.push(file.slice(base.length + 1));
       }
     }
@@ -285,6 +312,16 @@ function textResult(text: string) {
   return { content: [{ type: "text" as const, text }] };
 }
 
+// Failures must be marked isError so clients can distinguish a failed tool
+// call from a successful text response.
+function errorResult(tool: string, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  return {
+    content: [{ type: "text" as const, text: `${tool} failed: ${msg}` }],
+    isError: true,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
@@ -318,7 +355,7 @@ server.registerTool(
           `then run validate_scaffold.`,
       );
     } catch (e) {
-      return textResult(`scaffold_app failed: ${e instanceof Error ? e.message : String(e)}`);
+      return errorResult("scaffold_app", e);
     }
   },
 );
@@ -334,9 +371,13 @@ server.registerTool(
     }),
   },
   async ({ path }) => {
-    const r = validateScaffold(path);
-    const lines = r.checks.map((c) => `${c.ok ? "OK  " : "FAIL"} ${c.name}${c.detail ? ` — ${c.detail}` : ""}`);
-    return textResult(`${r.ok ? "VALID" : "INVALID"} (${r.passed}/${r.total} checks passed) for ${r.path}\n` + lines.join("\n"));
+    try {
+      const r = validateScaffold(path);
+      const lines = r.checks.map((c) => `${c.ok ? "OK  " : "FAIL"} ${c.name}${c.detail ? ` — ${c.detail}` : ""}`);
+      return textResult(`${r.ok ? "VALID" : "INVALID"} (${r.passed}/${r.total} checks passed) for ${r.path}\n` + lines.join("\n"));
+    } catch (e) {
+      return errorResult("validate_scaffold", e);
+    }
   },
 );
 
@@ -368,9 +409,13 @@ server.registerTool(
     }),
   },
   async ({ page }) => {
-    const file = DOC_PAGES[page];
-    if (!file || !existsSync(file)) return textResult(`Doc page '${page}' not found.`);
-    return textResult(readFileSync(file, "utf8"));
+    try {
+      const file = DOC_PAGES[page];
+      if (!file || !existsSync(file)) return errorResult("get_doc", new Error(`Doc page '${page}' not found.`));
+      return textResult(readFileSync(file, "utf8"));
+    } catch (e) {
+      return errorResult("get_doc", e);
+    }
   },
 );
 
@@ -388,14 +433,23 @@ for (const [page, file] of Object.entries(DOC_PAGES)) {
 }
 
 // ---------------------------------------------------------------------------
+// Exports for tests (importing this module must not start the server).
+// ---------------------------------------------------------------------------
+export { scaffoldApp, validateScaffold, probePort, ROOT, TEMPLATE, DOCS };
+export type { ScaffoldParams };
+
+// ---------------------------------------------------------------------------
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  // eslint-disable-next-line no-console
   console.error("tecxeify-mcp running on stdio");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isEntrypoint =
+  process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntrypoint) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
